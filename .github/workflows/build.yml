@@ -4,7 +4,8 @@ name: Build LATE.exe
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches:
+      - main
 
 jobs:
   build:
@@ -14,14 +15,20 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Java
+      - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Install Android SDK
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "platform-tools" \
+            "platforms;android-35" \
+            "build-tools;35.0.0"
 
       - name: Install Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -49,14 +56,14 @@ jobs:
                   mavenCentral()
               }
           }
-          rootProject.name = "LATE"
+          rootProject.name = "LATE-exe"
           include(":app")
           EOF
 
           cat > build.gradle <<'EOF'
           plugins {
-              id 'com.android.application' version '8.5.2' apply false
-              id 'org.jetbrains.kotlin.android' version '2.0.0' apply false
+              id 'com.android.application' version '8.6.1' apply false
+              id 'org.jetbrains.kotlin.android' version '2.0.20' apply false
           }
           EOF
 
@@ -73,7 +80,7 @@ jobs:
               defaultConfig {
                   applicationId 'com.lateexe.app'
                   minSdk 23
-                  targetSdk 28
+                  targetSdk 35
                   versionCode 1
                   versionName '1.0'
               }
@@ -83,79 +90,87 @@ jobs:
           cat > app/src/main/AndroidManifest.xml <<'EOF'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
               <application
-                  android:theme="@android:style/Theme.Material.Light.NoActionBar"
-                  android:label="LATE.exe">
+                  android:theme="@android:style/Theme.Material.NoActionBar"
+                  android:label="LATE.exe"
+                  android:allowBackup="false">
 
                   <activity
                       android:name=".MainActivity"
                       android:exported="true">
                       <intent-filter>
-                          <action android:name="android.intent.action.MAIN"/>
-                          <category android:name="android.intent.category.LAUNCHER"/>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
                       </intent-filter>
                   </activity>
 
                   <receiver
                       android:name=".LateWidget"
-                      android:label="LATE.exe"
                       android:exported="true">
                       <intent-filter>
-                          <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
-                          <action android:name="com.lateexe.GENERATE"/>
+                          <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                       </intent-filter>
                       <meta-data
                           android:name="android.appwidget.provider"
-                          android:resource="@xml/widget_info"/>
+                          android:resource="@xml/late_widget_info" />
                   </receiver>
               </application>
           </manifest>
           EOF
 
-          cat > app/src/main/res/xml/widget_info.xml <<'EOF'
-          <appwidget-provider
-              xmlns:android="http://schemas.android.com/apk/res/android"
+          cat > app/src/main/res/xml/late_widget_info.xml <<'EOF'
+          <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
               android:minWidth="180dp"
-              android:minHeight="110dp"
+              android:minHeight="80dp"
               android:updatePeriodMillis="0"
-              android:initialLayout="@layout/widget"
+              android:initialLayout="@layout/late_widget"
               android:resizeMode="horizontal|vertical"
-              android:widgetCategory="home_screen"/>
+              android:widgetCategory="home_screen" />
           EOF
 
-          cat > app/src/main/res/layout/widget.xml <<'EOF'
-          <LinearLayout
-              xmlns:android="http://schemas.android.com/apk/res/android"
+          cat > app/src/main/res/layout/late_widget.xml <<'EOF'
+          <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+              android:id="@+id/widget_root"
               android:layout_width="match_parent"
               android:layout_height="match_parent"
               android:orientation="vertical"
               android:gravity="center"
-              android:padding="14dp"
-              android:background="#202027">
+              android:padding="12dp"
+              android:background="#171717">
 
               <TextView
-                  android:layout_width="wrap_content"
-                  android:layout_height="wrap_content"
-                  android:text="LATE.exe"
-                  android:textColor="#FFFFFF"
-                  android:textSize="17sp"
-                  android:textStyle="bold"/>
-
-              <TextView
-                  android:id="@+id/excuse"
+                  android:id="@+id/widget_text"
                   android:layout_width="match_parent"
                   android:layout_height="wrap_content"
-                  android:gravity="center"
-                  android:padding="10dp"
-                  android:text="Твоя отмазка появится здесь"
+                  android:text="Нажми, чтобы получить отмазку"
                   android:textColor="#FFFFFF"
-                  android:textSize="14sp"/>
+                  android:textSize="14sp"
+                  android:gravity="center" />
 
               <Button
-                  android:id="@+id/generate"
+                  android:id="@+id/widget_button"
                   android:layout_width="wrap_content"
                   android:layout_height="wrap_content"
-                  android:text="ЕЩЁ ОТМАЗКУ"/>
+                  android:text="ГЕНЕРИРОВАТЬ" />
           </LinearLayout>
+          EOF
+
+          cat > app/src/main/java/com/lateexe/app/MainActivity.kt <<'EOF'
+          package com.lateexe.app
+
+          import android.app.Activity
+          import android.os.Bundle
+          import android.widget.TextView
+
+          class MainActivity : Activity() {
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+                  val text = TextView(this)
+                  text.text = "LATE.exe\n\nГенератор оправданий"
+                  text.textSize = 24f
+                  text.setPadding(32, 32, 32, 32)
+                  setContentView(text)
+              }
+          }
           EOF
 
           cat > app/src/main/java/com/lateexe/app/LateWidget.kt <<'EOF'
@@ -167,112 +182,75 @@ jobs:
           import android.content.Context
           import android.content.Intent
           import android.widget.RemoteViews
+          import kotlin.random.Random
 
           class LateWidget : AppWidgetProvider() {
-
-              companion object {
-                  const val ACTION = "com.lateexe.GENERATE"
-
-                  val excuses = listOf(
-                      "Автобус решил проверить моё терпение.",
-                      "Я вышел вовремя, но время вышло раньше меня.",
-                      "Меня задержал кот. Подробности засекречены.",
-                      "Навигатор построил маршрут через параллельную вселенную.",
-                      "Я ждал подходящего момента. Он опоздал.",
-                      "Произошёл сбой в системе передвижения.",
-                      "Дорога сегодня решила стать длиннее.",
-                      "Я был почти рядом. Морально.",
-                      "Гравитация сегодня работала против меня.",
-                      "Это не опоздание, а эффектное появление."
-                  )
-              }
+              private val excuses = listOf(
+                  "Автобус решил изменить маршрут.",
+                  "Будильник не выполнил свою работу.",
+                  "На дороге образовалась пробка.",
+                  "Я задержался по семейным обстоятельствам.",
+                  "Телефон решил обновиться в самый неподходящий момент.",
+                  "Непредвиденные обстоятельства немного изменили планы.",
+                  "Я уже почти пришёл."
+              )
 
               override fun onUpdate(
                   context: Context,
                   manager: AppWidgetManager,
                   ids: IntArray
               ) {
-                  for (id in ids) updateWidget(context, manager, id)
+                  for (id in ids) {
+                      val views = RemoteViews(context.packageName, R.layout.late_widget)
+                      views.setTextViewText(R.id.widget_text, "Нажми, чтобы получить отмазку")
+
+                      val intent = Intent(context, LateWidget::class.java).apply {
+                          action = "com.lateexe.app.GENERATE"
+                      }
+
+                      val pending = PendingIntent.getBroadcast(
+                          context,
+                          id,
+                          intent,
+                          PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                      )
+
+                      views.setOnClickPendingIntent(R.id.widget_button, pending)
+                      manager.updateAppWidget(id, views)
+                  }
               }
 
               override fun onReceive(context: Context, intent: Intent) {
                   super.onReceive(context, intent)
 
-                  if (intent.action == ACTION) {
+                  if (intent.action == "com.lateexe.app.GENERATE") {
                       val manager = AppWidgetManager.getInstance(context)
                       val ids = manager.getAppWidgetIds(
                           android.content.ComponentName(context, LateWidget::class.java)
                       )
-                      for (id in ids) updateWidget(context, manager, id)
+
+                      for (id in ids) {
+                          val views = RemoteViews(context.packageName, R.layout.late_widget)
+                          views.setTextViewText(
+                              R.id.widget_text,
+                              excuses[Random.nextInt(excuses.size)]
+                          )
+
+                          val refreshIntent = Intent(context, LateWidget::class.java).apply {
+                              action = "com.lateexe.app.GENERATE"
+                          }
+
+                          val pending = PendingIntent.getBroadcast(
+                              context,
+                              id,
+                              refreshIntent,
+                              PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                          )
+
+                          views.setOnClickPendingIntent(R.id.widget_button, pending)
+                          manager.updateAppWidget(id, views)
+                      }
                   }
-              }
-
-              private fun updateWidget(
-                  context: Context,
-                  manager: AppWidgetManager,
-                  id: Int
-              ) {
-                  val views = RemoteViews(context.packageName, R.layout.widget)
-                  views.setTextViewText(
-                      R.id.excuse,
-                      excuses.random()
-                  )
-
-                  val intent = Intent(context, LateWidget::class.java).apply {
-                      action = ACTION
-                  }
-
-                  val pending = PendingIntent.getBroadcast(
-                      context,
-                      id,
-                      intent,
-                      PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                  )
-
-                  views.setOnClickPendingIntent(R.id.generate, pending)
-                  manager.updateAppWidget(id, views)
-              }
-          }
-          EOF
-
-          cat > app/src/main/java/com/lateexe/app/MainActivity.kt <<'EOF'
-          package com.lateexe.app
-
-          import android.app.Activity
-          import android.os.Bundle
-          import android.graphics.Color
-          import android.view.Gravity
-          import android.widget.LinearLayout
-          import android.widget.TextView
-
-          class MainActivity : Activity() {
-              override fun onCreate(savedInstanceState: Bundle?) {
-                  super.onCreate(savedInstanceState)
-
-                  val layout = LinearLayout(this).apply {
-                      orientation = LinearLayout.VERTICAL
-                      gravity = Gravity.CENTER
-                      setPadding(24, 24, 24, 24)
-                      setBackgroundColor(Color.rgb(25, 25, 32))
-                  }
-
-                  val title = TextView(this).apply {
-                      text = "LATE.exe"
-                      textSize = 32f
-                      setTextColor(Color.WHITE)
-                  }
-
-                  val info = TextView(this).apply {
-                      text = "Генератор отмазок уже готов.\\nДобавь виджет на главный экран!"
-                      textSize = 17f
-                      gravity = Gravity.CENTER
-                      setTextColor(Color.LTGRAY)
-                      setPadding(10, 20, 10, 20)
-                  }
-
-                  layout.addView(title)
-                  layout.addView(info)
-                  setContentView(layout)
               }
           }
           EOF
@@ -285,3 +263,4 @@ jobs:
         with:
           name: LATE-exe-APK
           path: app/build/outputs/apk/debug/app-debug.apk
+          
