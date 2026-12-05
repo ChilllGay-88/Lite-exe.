@@ -24,11 +24,9 @@ jobs:
       - name: Install Android SDK
         run: |
           echo "ANDROID_HOME=$ANDROID_HOME"
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
-            "platform-tools" \
-            "platforms;android-35" \
-            "build-tools;35.0.0"
+          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | sort -V | tail -n 1)
+          yes | "$SDKMANAGER" --licenses || true
+          "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
       - name: Install Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -83,6 +81,15 @@ jobs:
                   targetSdk 35
                   versionCode 1
                   versionName '1.0'
+              }
+
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
+              }
+
+              kotlinOptions {
+                  jvmTarget = '17'
               }
           }
           EOF
@@ -185,6 +192,7 @@ jobs:
           import kotlin.random.Random
 
           class LateWidget : AppWidgetProvider() {
+
               private val excuses = listOf(
                   "Автобус решил изменить маршрут.",
                   "Будильник не выполнил свою работу.",
@@ -201,22 +209,7 @@ jobs:
                   ids: IntArray
               ) {
                   for (id in ids) {
-                      val views = RemoteViews(context.packageName, R.layout.late_widget)
-                      views.setTextViewText(R.id.widget_text, "Нажми, чтобы получить отмазку")
-
-                      val intent = Intent(context, LateWidget::class.java).apply {
-                          action = "com.lateexe.app.GENERATE"
-                      }
-
-                      val pending = PendingIntent.getBroadcast(
-                          context,
-                          id,
-                          intent,
-                          PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                      )
-
-                      views.setOnClickPendingIntent(R.id.widget_button, pending)
-                      manager.updateAppWidget(id, views)
+                      updateWidget(context, manager, id, "Нажми, чтобы получить отмазку")
                   }
               }
 
@@ -230,27 +223,38 @@ jobs:
                       )
 
                       for (id in ids) {
-                          val views = RemoteViews(context.packageName, R.layout.late_widget)
-                          views.setTextViewText(
-                              R.id.widget_text,
+                          updateWidget(
+                              context,
+                              manager,
+                              id,
                               excuses[Random.nextInt(excuses.size)]
                           )
-
-                          val refreshIntent = Intent(context, LateWidget::class.java).apply {
-                              action = "com.lateexe.app.GENERATE"
-                          }
-
-                          val pending = PendingIntent.getBroadcast(
-                              context,
-                              id,
-                              refreshIntent,
-                              PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                          )
-
-                          views.setOnClickPendingIntent(R.id.widget_button, pending)
-                          manager.updateAppWidget(id, views)
                       }
                   }
+              }
+
+              private fun updateWidget(
+                  context: Context,
+                  manager: AppWidgetManager,
+                  id: Int,
+                  message: String
+              ) {
+                  val views = RemoteViews(context.packageName, R.layout.late_widget)
+                  views.setTextViewText(R.id.widget_text, message)
+
+                  val intent = Intent(context, LateWidget::class.java).apply {
+                      action = "com.lateexe.app.GENERATE"
+                  }
+
+                  val pending = PendingIntent.getBroadcast(
+                      context,
+                      id,
+                      intent,
+                      PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                  )
+
+                  views.setOnClickPendingIntent(R.id.widget_button, pending)
+                  manager.updateAppWidget(id, views)
               }
           }
           EOF
