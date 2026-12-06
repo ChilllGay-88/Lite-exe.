@@ -1,5 +1,5 @@
 
-name: Build Опоздун
+name: Build Опоздун APK
 
 on:
   workflow_dispatch:
@@ -12,37 +12,35 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Java
+      - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-
-      - name: Install Android SDK
-        run: |
-          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | sort -V | tail -n 1)
-          yes | "$SDKMANAGER" --licenses || true
-          "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
       - name: Install Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
 
+      - name: Install Android SDK
+        run: |
+          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | head -n 1)
+          yes | "$SDKMANAGER" --licenses
+          "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+
       - name: Create Android project
         run: |
           mkdir -p app/src/main/java/com/lateexe/app
           mkdir -p app/src/main/res/layout
           mkdir -p app/src/main/res/xml
-          mkdir -p app/src/main/res/mipmap-mdpi app/src/main/res/mipmap-hdpi app/src/main/res/mipmap-xhdpi app/src/main/res/mipmap-xxhdpi app/src/main/res/mipmap-xxxhdpi
-          cp ic_launcher.png app/src/main/res/mipmap-mdpi/ic_launcher.png
-          cp ic_launcher.png app/src/main/res/mipmap-hdpi/ic_launcher.png
-          cp ic_launcher.png app/src/main/res/mipmap-xhdpi/ic_launcher.png
-          cp ic_launcher.png app/src/main/res/mipmap-xxhdpi/ic_launcher.png
-          cp ic_launcher.png app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+          mkdir -p app/src/main/res/mipmap-mdpi
+
+          cp ic_launcher-1.png app/src/main/res/mipmap-mdpi/ic_launcher.png
+
           cat > settings.gradle <<'EOF'
           pluginManagement {
               repositories {
@@ -59,7 +57,7 @@ jobs:
               }
           }
           rootProject.name = "Опоздун"
-          include(":app")
+          include ':app'
           EOF
 
           cat > build.gradle <<'EOF'
@@ -101,68 +99,34 @@ jobs:
           cat > app/src/main/AndroidManifest.xml <<'EOF'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
               <application
-                  android:theme="@android:style/Theme.Material.NoActionBar"
+                  android:allowBackup="true"
                   android:label="Опоздун"
-                  android:allowBackup="false">
+                  android:icon="@mipmap/ic_launcher"
+                  android:roundIcon="@mipmap/ic_launcher"
+                  android:theme="@android:style/Theme.Material.Light.NoActionBar">
 
                   <activity
                       android:name=".MainActivity"
                       android:exported="true">
                       <intent-filter>
-                          <action android:name="android.intent.action.MAIN" />
-                          <category android:name="android.intent.category.LAUNCHER" />
+                          <action android:name="android.intent.action.MAIN"/>
+                          <category android:name="android.intent.category.LAUNCHER"/>
                       </intent-filter>
                   </activity>
 
                   <receiver
                       android:name=".LateWidget"
-                      android:exported="true">
+                      android:exported="true"
+                      android:label="Опоздун">
                       <intent-filter>
-                          <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                          <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
                       </intent-filter>
                       <meta-data
                           android:name="android.appwidget.provider"
-                          android:resource="@xml/late_widget_info" />
+                          android:resource="@xml/late_widget_info"/>
                   </receiver>
               </application>
           </manifest>
-          EOF
-
-          cat > app/src/main/res/xml/late_widget_info.xml <<'EOF'
-          <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
-              android:minWidth="180dp"
-              android:minHeight="80dp"
-              android:updatePeriodMillis="0"
-              android:initialLayout="@layout/late_widget"
-              android:resizeMode="horizontal|vertical"
-              android:widgetCategory="home_screen" />
-          EOF
-
-          cat > app/src/main/res/layout/late_widget.xml <<'EOF'
-          <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-              android:id="@+id/widget_root"
-              android:layout_width="match_parent"
-              android:layout_height="match_parent"
-              android:orientation="vertical"
-              android:gravity="center"
-              android:padding="12dp"
-              android:background="#171717">
-
-              <TextView
-                  android:id="@+id/widget_text"
-                  android:layout_width="match_parent"
-                  android:layout_height="wrap_content"
-                  android:text="Нажми, чтобы получить отмазку"
-                  android:textColor="#FFFFFF"
-                  android:textSize="14sp"
-                  android:gravity="center" />
-
-              <Button
-                  android:id="@+id/widget_button"
-                  android:layout_width="wrap_content"
-                  android:layout_height="wrap_content"
-                  android:text="ГЕНЕРИРОВАТЬ" />
-          </LinearLayout>
           EOF
 
           cat > app/src/main/java/com/lateexe/app/MainActivity.kt <<'EOF'
@@ -170,16 +134,62 @@ jobs:
 
           import android.app.Activity
           import android.os.Bundle
+          import android.graphics.Color
+          import android.view.Gravity
+          import android.widget.Button
+          import android.widget.LinearLayout
           import android.widget.TextView
 
           class MainActivity : Activity() {
+
+              private val excuses = listOf(
+                  "Автобус решил изменить маршрут.",
+                  "Будильник не выполнил свою работу.",
+                  "Я попал в неожиданную очередь.",
+                  "Время сегодня идёт быстрее обычного.",
+                  "Дорога решила проверить моё терпение.",
+                  "У меня возникли технические неполадки.",
+                  "Я вышел вовремя, но мир оказался быстрее.",
+                  "Обстоятельства сложились против меня."
+              )
+
               override fun onCreate(savedInstanceState: Bundle?) {
                   super.onCreate(savedInstanceState)
-                  val text = TextView(this)
-                  text.text = "Опоздун\n\nГенератор оправданий"
-                  text.textSize = 24f
-                  text.setPadding(32, 32, 32, 32)
-                  setContentView(text)
+
+                  val layout = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      gravity = Gravity.CENTER
+                      setPadding(32, 32, 32, 32)
+                      setBackgroundColor(Color.rgb(18, 18, 18))
+                  }
+
+                  val title = TextView(this).apply {
+                      text = "ОПОЗДУН"
+                      textSize = 30f
+                      setTextColor(Color.WHITE)
+                      gravity = Gravity.CENTER
+                  }
+
+                  val result = TextView(this).apply {
+                      text = "Нужна отговорка?"
+                      textSize = 20f
+                      setTextColor(Color.WHITE)
+                      gravity = Gravity.CENTER
+                      setPadding(0, 40, 0, 40)
+                  }
+
+                  val button = Button(this).apply {
+                      text = "Придумать отговорку"
+                      setOnClickListener {
+                          result.text = excuses.random()
+                      }
+                  }
+
+                  layout.addView(title)
+                  layout.addView(result)
+                  layout.addView(button)
+
+                  setContentView(layout)
               }
           }
           EOF
@@ -190,21 +200,20 @@ jobs:
           import android.app.PendingIntent
           import android.appwidget.AppWidgetManager
           import android.appwidget.AppWidgetProvider
+          import android.content.ComponentName
           import android.content.Context
           import android.content.Intent
           import android.widget.RemoteViews
-          import kotlin.random.Random
 
           class LateWidget : AppWidgetProvider() {
 
               private val excuses = listOf(
-                  "Автобус решил изменить маршрут.",
-                  "Будильник не выполнил свою работу.",
-                  "На дороге образовалась пробка.",
-                  "Я задержался по семейным обстоятельствам.",
-                  "Телефон решил обновиться в самый неподходящий момент.",
-                  "Непредвиденные обстоятельства немного изменили планы.",
-                  "Я уже почти пришёл."
+                  "Автобус изменил маршрут.",
+                  "Будильник не сработал.",
+                  "Попал в неожиданную очередь.",
+                  "Время сегодня ускорилось.",
+                  "Дорога задержала меня.",
+                  "Технические неполадки."
               )
 
               override fun onUpdate(
@@ -213,54 +222,98 @@ jobs:
                   ids: IntArray
               ) {
                   for (id in ids) {
-                      updateWidget(context, manager, id, "Нажми, чтобы получить отмазку")
+                      updateWidget(context, manager, id)
                   }
               }
 
               override fun onReceive(context: Context, intent: Intent) {
                   super.onReceive(context, intent)
 
-                  if (intent.action == "com.lateexe.app.GENERATE") {
+                  if (intent.action == ACTION_NEW_EXCUSE) {
                       val manager = AppWidgetManager.getInstance(context)
                       val ids = manager.getAppWidgetIds(
-                          android.content.ComponentName(context, LateWidget::class.java)
+                          ComponentName(context, LateWidget::class.java)
                       )
-
-                      for (id in ids) {
-                          updateWidget(
-                              context,
-                              manager,
-                              id,
-                              excuses[Random.nextInt(excuses.size)]
-                          )
-                      }
+                      onUpdate(context, manager, ids)
                   }
               }
 
               private fun updateWidget(
                   context: Context,
                   manager: AppWidgetManager,
-                  id: Int,
-                  message: String
+                  id: Int
               ) {
-                  val views = RemoteViews(context.packageName, R.layout.late_widget)
-                  views.setTextViewText(R.id.widget_text, message)
+                  val views = RemoteViews(
+                      context.packageName,
+                      R.layout.widget_layout
+                  )
+
+                  views.setTextViewText(
+                      R.id.widget_excuse,
+                      excuses.random()
+                  )
 
                   val intent = Intent(context, LateWidget::class.java).apply {
-                      action = "com.lateexe.app.GENERATE"
+                      action = ACTION_NEW_EXCUSE
                   }
 
-                  val pending = PendingIntent.getBroadcast(
+                  val pendingIntent = PendingIntent.getBroadcast(
                       context,
                       id,
                       intent,
-                      PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                      PendingIntent.FLAG_UPDATE_CURRENT or
+                          PendingIntent.FLAG_IMMUTABLE
                   )
 
-                  views.setOnClickPendingIntent(R.id.widget_button, pending)
+                  views.setOnClickPendingIntent(
+                      R.id.widget_button,
+                      pendingIntent
+                  )
+
                   manager.updateAppWidget(id, views)
               }
+
+              companion object {
+                  const val ACTION_NEW_EXCUSE = "com.lateexe.app.NEW_EXCUSE"
+              }
           }
+          EOF
+
+          cat > app/src/main/res/layout/widget_layout.xml <<'EOF'
+          <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+              android:layout_width="match_parent"
+              android:layout_height="match_parent"
+              android:orientation="vertical"
+              android:gravity="center"
+              android:padding="12dp"
+              android:background="#181818">
+
+              <TextView
+                  android:id="@+id/widget_excuse"
+                  android:layout_width="match_parent"
+                  android:layout_height="0dp"
+                  android:layout_weight="1"
+                  android:gravity="center"
+                  android:text="Твоя отговорка"
+                  android:textColor="#FFFFFF"
+                  android:textSize="16sp"/>
+
+              <Button
+                  android:id="@+id/widget_button"
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:text="Друга отговорка"/>
+          </LinearLayout>
+          EOF
+
+          cat > app/src/main/res/xml/late_widget_info.xml <<'EOF'
+          <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+              android:minWidth="180dp"
+              android:minHeight="110dp"
+              android:updatePeriodMillis="0"
+              android:initialLayout="@layout/widget_layout"
+              android:resizeMode="horizontal|vertical"
+              android:widgetCategory="home_screen"/>
           EOF
 
       - name: Build APK
@@ -271,4 +324,3 @@ jobs:
         with:
           name: Опоздун-APK
           path: app/build/outputs/apk/debug/app-debug.apk
-          
