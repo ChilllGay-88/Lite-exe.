@@ -1,5 +1,5 @@
 
-name: Build LATE.exe
+name: Build Опоздун
 
 on:
   workflow_dispatch:
@@ -23,7 +23,6 @@ jobs:
 
       - name: Install Android SDK
         run: |
-          echo "ANDROID_HOME=$ANDROID_HOME"
           SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | sort -V | tail -n 1)
           yes | "$SDKMANAGER" --licenses || true
           "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
@@ -54,7 +53,7 @@ jobs:
                   mavenCentral()
               }
           }
-          rootProject.name = "LATE-exe"
+          rootProject.name = "Опоздун"
           include(":app")
           EOF
 
@@ -98,7 +97,7 @@ jobs:
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
               <application
                   android:theme="@android:style/Theme.Material.NoActionBar"
-                  android:label="LATE.exe"
+                  android:label="Опоздун"
                   android:allowBackup="false">
 
                   <activity
@@ -172,7 +171,7 @@ jobs:
               override fun onCreate(savedInstanceState: Bundle?) {
                   super.onCreate(savedInstanceState)
                   val text = TextView(this)
-                  text.text = "LATE.exe\n\nГенератор оправданий"
+                  text.text = "Опоздун\n\nГенератор оправданий"
                   text.textSize = 24f
                   text.setPadding(32, 32, 32, 32)
                   setContentView(text)
@@ -265,6 +264,6 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: LATE-exe-APK
+          name: Опоздун-APK
           path: app/build/outputs/apk/debug/app-debug.apk
           
