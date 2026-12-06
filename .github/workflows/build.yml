@@ -37,7 +37,12 @@ jobs:
           mkdir -p app/src/main/java/com/lateexe/app
           mkdir -p app/src/main/res/layout
           mkdir -p app/src/main/res/xml
-
+          mkdir -p app/src/main/res/mipmap-mdpi app/src/main/res/mipmap-hdpi app/src/main/res/mipmap-xhdpi app/src/main/res/mipmap-xxhdpi app/src/main/res/mipmap-xxxhdpi
+          cp ic_launcher.png app/src/main/res/mipmap-mdpi/ic_launcher.png
+          cp ic_launcher.png app/src/main/res/mipmap-hdpi/ic_launcher.png
+          cp ic_launcher.png app/src/main/res/mipmap-xhdpi/ic_launcher.png
+          cp ic_launcher.png app/src/main/res/mipmap-xxhdpi/ic_launcher.png
+          cp ic_launcher.png app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
           cat > settings.gradle <<'EOF'
           pluginManagement {
               repositories {
